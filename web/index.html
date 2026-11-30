@@ -1,1 +1,230 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101426"><title>Engada Pochu</title><link rel="stylesheet" href="style.css"></head><body><main id="app"><h1>Engada Pochu</h1><p class="privacy">Local on this phone · Tamil + English</p><section class="summary"><div><b>Total Sent</b><strong id="sent">₹0</strong></div><div><b>Total Received</b><strong id="received">₹0</strong></div><div><b>Balance</b><strong id="balance">₹0</strong></div></section><button id="mic" aria-label="Start voice input">🎙️</button><p id="status">Tap to speak</p><section id="confirm" hidden></section><input id="manual" placeholder="Example: sent 500 to Ravi" aria-label="Manual transaction"><button id="add">Add manually</button><div id="list"></div></main><script src="app.js"></script></body></html>
+
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VoiceSpend – Voice Expense Tracker</title>
+<style>
+:root{--bg:#f3f5fb;--cd:#fff;--tx:#14182b;--mu:#656d8a;--ac:#4f46e5;--ex:#e5484d;--in:#12a150;--bd:#e2e6f1;--wn:#b45309;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1020;--cd:#171b31;--tx:#eef0fa;--mu:#9aa3c4;--ac:#818cf8;--ex:#ff6b70;--in:#3ddc84;--bd:#272c4a;--wn:#fbbf24}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d1020;--cd:#171b31;--tx:#eef0fa;--mu:#9aa3c4;--ac:#818cf8;--ex:#ff6b70;--in:#3ddc84;--bd:#272c4a;--wn:#fbbf24}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:18px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:90px}
+main{max-width:640px;margin:0 auto;padding:14px}
+h1{font-size:1.35rem;margin:0}h2{font-size:1.05rem;margin:0 0 10px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.top p{margin:0;color:var(--mu);font-size:.85rem}
+select,input,button{font:inherit;color:var(--tx)}
+select,input{background:var(--cd);border:1.5px solid var(--bd);border-radius:12px;padding:10px 12px;min-height:46px;width:100%}
+.btn{border:0;border-radius:14px;padding:12px 16px;min-height:48px;font-weight:600;cursor:pointer;background:var(--bd)}
+.btn.p{background:var(--ac);color:#fff}.btn.d{background:var(--ex);color:#fff}.btn:disabled{opacity:.45}
+.card{background:var(--cd);border:1px solid var(--bd);border-radius:18px;padding:16px;margin-bottom:14px}
+.mic-wrap{display:flex;flex-direction:column;align-items:center;padding:10px 0 4px}
+.mic{position:relative;width:128px;height:128px;border-radius:50%;border:0;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;font-size:52px;cursor:pointer;box-shadow:0 10px 30px rgba(99,102,241,.45);transition:transform .2s}
+.mic:active{transform:scale(.94)}
+.mic.on{background:linear-gradient(135deg,#ef4444,#f97316)}
+.mic.on::before,.mic.on::after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid #f97316;animation:rip 1.6s infinite}
+.mic.on::after{animation-delay:.8s}
+@keyframes rip{from{transform:scale(1);opacity:.8}to{transform:scale(1.9);opacity:0}}
+.wave{display:flex;gap:4px;height:26px;align-items:center;margin-top:12px;opacity:0}.wave.on{opacity:1}
+.wave i{width:5px;height:6px;border-radius:3px;background:var(--ac);animation:wv 1s infinite ease-in-out}
+.wave i:nth-child(2n){animation-delay:.2s}.wave i:nth-child(3n){animation-delay:.4s}
+@keyframes wv{50%{height:24px}}
+#status{text-align:center;min-height:28px;margin:8px 0 2px;font-weight:600}
+#status.err{color:var(--ex)}#heard{text-align:center;color:var(--mu);font-size:.95rem;min-height:22px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.pend{border:2px solid var(--ac);animation:pop .3s}
+@keyframes pop{from{transform:scale(.96);opacity:0}}
+.big{font-size:2.2rem;font-weight:800;line-height:1.1}
+.pill{display:inline-block;padding:3px 12px;border-radius:99px;font-size:.85rem;font-weight:700;color:#fff}
+.pill.expense{background:var(--ex)}.pill.income{background:var(--in)}.pill.unk{background:var(--wn)}
+.warn{background:rgba(245,158,11,.15);color:var(--wn);padding:8px 12px;border-radius:10px;margin:8px 0;font-size:.92rem;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--bg);border-radius:14px;padding:10px}.stat small{color:var(--mu);display:block;font-size:.78rem}.stat b{font-size:1.1rem}
+.bar{height:14px;border-radius:8px;background:var(--bd);overflow:hidden}.bar>i{display:block;height:100%;border-radius:8px;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.cr{display:grid;grid-template-columns:96px 1fr 70px;gap:8px;align-items:center;margin:8px 0;font-size:.92rem}
+.cr span:last-child{text-align:right;font-weight:600}
+.days{display:flex;align-items:flex-end;gap:8px;height:110px}
+.days div{flex:1;text-align:center;font-size:.72rem;color:var(--mu);display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.days i{display:block;background:var(--ac);border-radius:6px 6px 0 0;transition:height .7s;min-height:3px}
+.tx{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd)}
+.tx:last-child{border:0}.tx .ic{font-size:1.6rem}.tx .m{flex:1;min-width:0}.tx .m small{color:var(--mu);display:block}
+.tx .a{font-weight:800}.a.expense{color:var(--ex)}.a.income{color:var(--in)}
+.sm{padding:6px 10px;min-height:38px;font-size:.85rem;border-radius:10px;border:0;background:var(--bd);cursor:pointer;font-weight:600}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--cd);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;background:none;padding:12px 4px;font-weight:700;color:var(--mu);font-size:.95rem;cursor:pointer;min-height:56px}
+nav button.on{color:var(--ac)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chips button{border:1.5px solid var(--bd);background:var(--cd);border-radius:99px;padding:6px 14px;font-weight:600;cursor:pointer}.chips .on{background:var(--ac);color:#fff;border-color:var(--ac)}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:9}
+#sheet.on{display:flex}#sheet>div{background:var(--cd);width:100%;max-width:640px;border-radius:22px 22px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:90%;overflow:auto}
+#sheet label{display:block;font-size:.85rem;color:var(--mu);margin:8px 0 3px}
+.hide{display:none}
+.toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:600;z-index:10;animation:pop .25s}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+</style></head><body>
+<main>
+<div class="top"><div><h1>🎙️ VoiceSpend</h1><p>Speak your spending. Understand your money.</p></div>
+<div style="width:150px"><select id="lang" aria-label="Language"><option value="auto">Auto-detect</option><option value="en">English</option><option value="ta">தமிழ்</option><option value="hi">हिन्दी</option><option value="te">తెలుగు</option><option value="ml">മലയാളം</option><option value="kn">ಕನ್ನಡ</option></select></div></div>
+
+<section id="home">
+<div class="card"><div class="mic-wrap">
+<button class="mic" id="mic" aria-label="Tap to speak a transaction">🎤</button>
+<div class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<div id="status" role="status" aria-live="polite">Tap the mic and say something like “I spent 150 rupees on lunch”.</div>
+<div id="heard"></div><div id="retry" class="row hide"><button class="btn p" id="retryBtn">🔄 Try again</button></div>
+<div class="row" style="margin-top:10px"><input id="typed" placeholder="Or type it here…" aria-label="Type a transaction"><button class="btn" id="typeGo" style="flex:0 0 auto">Add</button><button class="btn" id="tts" style="flex:0 0 auto" aria-label="Toggle spoken replies">🔊</button></div></div>
+<div id="pend"></div>
+<div id="alert"></div>
+<div class="card"><h2>Summary</h2><div class="grid" id="sums"></div></div>
+<div class="card"><h2>Income vs expense (this month)</h2><div id="ivs"></div></div>
+<div class="card"><h2>Budget</h2><div id="bud"></div></div>
+<div class="card"><h2>Spending by category (this month)</h2><div id="cats"></div></div>
+<div class="card"><h2>Last 7 days</h2><div class="days" id="days"></div></div>
+</section>
+
+<section id="hist" class="hide">
+<div class="card"><input id="q" placeholder="Search transactions…" aria-label="Search"><div class="chips" id="ft"></div><select id="fc" aria-label="Category filter"></select></div>
+<div class="card" id="list"></div>
+</section>
+</main>
+<nav><button id="n1" class="on">🏠 Home</button><button id="n2">🧾 History</button></nav>
+<div id="sheet"><div id="sbody"></div></div>
+
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const CATS=["Food","Travel","Shopping","Bills","Health","Salary","Other"],ICON={Food:"🍽️",Travel:"🚌",Shopping:"🛍️",Bills:"💡",Health:"💊",Salary:"💼",Other:"📦"},COL=["#f97316","#3b82f6","#ec4899","#eab308","#14b8a6","#22c55e","#8b5cf6"];
+const KW={Food:"lunch|dinner|breakfast|food|tea|coffee|snack|biryani|meal|grocer|vegetable|hotel|restaurant|saapad|sapad|சாப்பாடு|உணவு|டீ|காபி|खाना|चाय|नाश्ता|भोजन|భోజనం|టిఫిన్|టీ|ഭക്ഷണം|ചായ|ഊണ്|ಊಟ|ತಿಂಡಿ|ಚಹಾ|ಕಾಫಿ",
+Travel:"bus|auto|taxi|cab|uber|ola|petrol|diesel|fuel|train|ticket|metro|flight|fare|பஸ்|பெட்ரோல்|ஆட்டோ|டிக்கெட்|बस|पेट्रोल|भाड़ा|टिकट|బస్|పెట్రోల్|ബസ്|പെട്രോൾ|ಬಸ್|ಪೆಟ್ರೋಲ್",
+Shopping:"shirt|cloth|dress|shoe|shopping|amazon|flipkart|saree|துணி|சட்டை|ஷாப்பிங்|कपड़े|शॉपिंग|जूते|బట్టలు|షాపింగ్|ഡ്രസ്|ഷോപ്പിംഗ്|ಬಟ್ಟೆ",
+Bills:"bill|electric|recharge|rent|wifi|internet|water|emi|மின்|பில்|வாடகை|ரீசார்ஜ்|बिल|बिजली|किराया|रिचार्ज|బిల్లు|అద్దె|ബിൽ|വാടക|ಬಿಲ್|ಬಾಡಿಗೆ",
+Health:"medicine|doctor|hospital|pharmacy|tablet|clinic|மருந்து|மருத்துவ|दवा|डॉक्टर|మందు|ఆసుపత్రి|മരുന്ന്|ಔಷಧ",
+Salary:"salary|sambalam|stipend|bonus|wage|சம்பளம்|वेतन|तनख्वाह|सैलरी|జీతం|ശമ്പളം|ಸಂಬಳ"};
+const EXPC="spent|spend|paid|pay|bought|buy|cost|expense|kharch|kharcha|selavu|செலவு|செலவழித்|வாங்கி|கொடுத்|खर्च|दिए|दिया|खरीद|ఖర్చు|కొన్న|ചെലവ്|വാങ്ങി|ಖರ್ಚು|ಕೊಂಡ",
+INCC="received|earned|credited|income|salary|bonus|refund|mila|mile|aaya|vanthuchu|vandhuchu|கிடைத்த|வந்தது|சம்பாதித்|வருமானம்|मिला|मिले|आया|कमाए|आमदनी|వచ్చింది|ఆదాయం|ലഭിച്ചു|വരുമാനം|ಬಂತು|ಆದಾಯ";
+const has=(t,list)=>{for(const k of list.split("|"))if(/^[a-z]+$/.test(k)?new RegExp("\\b"+k).test(t):t.includes(k))return k;return null};
+const W={},M={hundred:100,sau:100,nooru:100,nootru:100,"நூறு":100,"நூற்று":100,"सौ":100,"వంద":100,"നൂറ്":100,"ನೂರು":100,thousand:1e3,hazaar:1e3,hazar:1e3,aayiram:1e3,"ஆயிரம்":1e3,"हज़ार":1e3,"हजार":1e3,"వెయ్యి":1e3,"ആയിരം":1e3,"ಸಾವಿರ":1e3,lakh:1e5,lac:1e5,"லட்சம்":1e5,"लाख":1e5};
+("zero0 one1 two2 three3 four4 five5 six6 seven7 eight8 nine9 ten10 eleven11 twelve12 thirteen13 fourteen14 fifteen15 sixteen16 seventeen17 eighteen18 nineteen19 twenty20 thirty30 forty40 fifty50 sixty60 seventy70 eighty80 ninety90 ek1 chaar4 paanch5 panch5 saat7 aath8 nau9 das10 bees20 tees30 chalis40 pachaas50 saath60 sattar70 assi80 nabbe90 oru1 onnu1 rendu2 irandu2 moonu3 naalu4 anju5 aaru6 ezhu7 ettu8 onbathu9 pathu10 irupathu20 muppathu30 narpathu40 aimbathu50 arubathu60 ஒரு1 ஒன்று1 இரண்டு2 மூன்று3 நான்கு4 ஐந்து5 ஆறு6 ஏழு7 எட்டு8 ஒன்பது9 பத்து10 இருபது20 முப்பது30 நாற்பது40 ஐம்பது50 அறுபது60 எழுபது70 எண்பது80 தொண்ணூறு90 एक1 दो2 तीन3 चार4 पांच5 दस10 बीस20 तीस30 चालीस40 पचास50 साठ60 सत्तर70 अस्सी80 नब्बे90 ఒకటి1 రెండు2 మూడు3 నాలుగు4 ఐదు5 పది10 ఇరవై20 యాభై50 ഒന്ന്1 രണ്ട്2 മൂന്ന്3 നാല്4 അഞ്ച്5 പത്ത്10 ഇരുപത്20 അമ്പത്50 ಒಂದು1 ಎರಡು2 ಮೂರು3 ನಾಲ್ಕು4 ಐದು5 ಹತ್ತು10 ಇಪ್ಪತ್ತು20 ಐವತ್ತು50").split(" ").forEach(p=>{const m=p.match(/^(.*?)(\d+)$/);W[m[1]]=+m[2]});
+const isNum=w=>/^\d/.test(w)||w in W||w in M,QTY=/^(kg|kilo|kilos|litre|liter|l|minutes|min|hours|people|plates|cups|items|pieces|km|days|persons)$/;
+function amounts(t){const tk=t.match(/[\p{L}\p{M}\p{N}]+(?:\.\d+)?/gu)||[],G=[];let g=null;const end=()=>{if(g){G.push({v:g.t+g.c,d:g.d});g=null}};
+for(let i=0;i<tk.length;i++){const w=tk[i];let v=null,m=null;
+if(/^\d+(\.\d+)?$/.test(w))v=parseFloat(w);else if(w in W)v=W[w];else if(w in M)m=M[w];
+if(v===null&&m===null){if(g&&/^(and|aur|और|மற்றும்)$/.test(w)&&i+1<tk.length&&isNum(tk[i+1]))continue;end();continue}
+if(v!==null&&QTY.test(tk[i+1]||"")){end();continue}
+const dg=/^\d/.test(w);if(dg&&g&&/^\d/.test(tk[i-1]||""))end();
+g=g||{t:0,c:0,d:false};
+if(v!==null){g.c+=v;if(dg)g.d=true}else if(m===100)g.c=(g.c||1)*100;else{g.t+=(g.c||1)*m;g.c=0}}
+end();return G}
+function norm(s){return s.toLowerCase().replace(/(\d),(?=\d{3}\b)/g,"$1").replace(/\p{Nd}/gu,c=>c.charCodeAt(0)>127?(c.charCodeAt(0)&15)-6:c).replace(/\b(\d+)k\b/g,(m,n)=>n*1000).replace(/(\d)([a-z])/g,"$1 $2").replace(/got paid/g,"received")}
+function detect(t){if(/[\u0B80-\u0BFF]/.test(t))return"ta";if(/[\u0900-\u097F]/.test(t))return"hi";if(/[\u0C00-\u0C7F]/.test(t))return"te";if(/[\u0D00-\u0D7F]/.test(t))return"ml";if(/[\u0C80-\u0CFF]/.test(t))return"kn";
+if(/\b(sapadu|saapadu|selavu|sambalam|nooru|aayiram|vanthuchu|vandhuchu|rubai|vaangi|panninen)/.test(t))return"ta";if(/\b(kharch|kharcha|rupaye|khana|mila|mile|hazaar|maine|paanch|pachaas)/.test(t))return"hi";if(/\b(kharchu|veyyi|cheshanu|rupayalu)/.test(t))return"te";if(/\b(chilavu|shambalam|ayiram|njan)/.test(t))return"ml";if(/\b(saavira|sambala|naanu)/.test(t))return"kn";return"en"}
+function parse(raw){const t=norm(raw),lang=detect(t),r={lang,raw};let G=amounts(t);
+if(G.length>1){const big=G.filter(x=>x.d||x.v>10);if(big.length)G=big}
+const vals=[...new Set(G.map(x=>x.v))].filter(v=>v>0);
+if(!vals.length){r.err="noamt";return r}if(vals.length>1){r.err="multi";return r}
+r.amt=vals[0];r.cur=/\b(dollar|dollars|usd)\b|\$/.test(t)?"$":"₹";
+const ck=Object.keys(KW).map(c=>[c,has(t,KW[c])]).filter(x=>x[1]);r.flags=[];
+r.cat=ck.length?ck[0][0]:"Other";r.desc=ck.length?ck[0][1]:"";if(ck.length>1)r.flags.push("Two categories matched ("+ck.map(x=>x[0]).join(" / ")+"). Please check.");if(!ck.length)r.flags.push("I couldn’t tell the category. Please check.");
+const e=has(t,EXPC),i=has(t,INCC);r.type=r.cat==="Salary"&&!e?"income":e&&i?null:i?"income":e?"expense":null;
+const d=new Date();if(/\b(yesterday|kal|netru|nethu)\b|நேற்று|कल|నిన్న|ഇന്നലെ|ನಿನ್ನೆ/.test(t))d.setDate(d.getDate()-1);r.ts=d.getTime();r.date=ymd(d);
+const p=has(t,"cash|upi|gpay|google pay|phonepe|paytm|card|debit|credit|net banking");r.pay=p?p[0].toUpperCase()+p.slice(1):"";
+if(!r.desc)r.desc=r.cat==="Other"?"":r.cat;else r.desc=r.desc[0].toUpperCase()+r.desc.slice(1);return r}
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+/* ---------- messages ---------- */
+const MS={en:{e:"You spent ₹{a} on {c}. Should I save this transaction?",i:"You received ₹{a} as {c}. Should I save this transaction?",noamt:"I couldn’t catch a clear amount. Please say it again.",multi:"I heard more than one amount. Please say one transaction at a time.",type:"Was this an expense or income? Please choose.",saved:"Saved.",low:"I’m not sure I heard that correctly. Please repeat."},
+ta:{e:"நீங்கள் {c}க்கு ₹{a} செலவு செய்தீர்கள். சேமிக்கலாமா?",i:"உங்களுக்கு ₹{a} வருமானம் கிடைத்தது, {c}. சேமிக்கலாமா?",noamt:"தொகை தெளிவாகக் கேட்கவில்லை. மீண்டும் சொல்லுங்கள்.",multi:"ஒன்றுக்கு மேற்பட்ட தொகைகள் கேட்டன. ஒரு பரிவர்த்தனையை மட்டும் சொல்லுங்கள்.",type:"இது செலவா வருமானமா? தேர்ந்தெடுங்கள்.",saved:"சேமிக்கப்பட்டது.",low:"சரியாகக் கேட்கவில்லை. மீண்டும் சொல்லுங்கள்."},
+hi:{e:"आपने {c} पर ₹{a} खर्च किए। क्या मैं इसे सेव करूँ?",i:"आपको ₹{a} मिले, {c}। क्या मैं सेव करूँ?",noamt:"रकम साफ़ सुनाई नहीं दी। कृपया फिर से बोलें।",multi:"एक से ज़्यादा रकम सुनाई दीं। एक बार में एक लेन-देन बोलें।",type:"यह खर्च था या आमदनी? कृपया चुनें।",saved:"सेव हो गया।",low:"ठीक से सुनाई नहीं दिया। कृपया दोबारा बोलें।"},
+te:{e:"మీరు {c} కోసం ₹{a} ఖర్చు చేశారు. సేవ్ చేయమంటారా?",i:"మీకు ₹{a} ఆదాయం వచ్చింది, {c}. సేవ్ చేయమంటారా?",noamt:"మొత్తం స్పష్టంగా వినపడలేదు. మళ్ళీ చెప్పండి.",multi:"ఒకటి కంటే ఎక్కువ మొత్తాలు వినపడ్డాయి. ఒక్కోసారి ఒకటి చెప్పండి.",type:"ఇది ఖర్చా ఆదాయమా? ఎంచుకోండి.",saved:"సేవ్ అయింది.",low:"సరిగా వినపడలేదు. మళ్ళీ చెప్పండి."},
+ml:{e:"നിങ്ങൾ {c}-ന് ₹{a} ചെലവഴിച്ചു. സേവ് ചെയ്യട്ടെ?",i:"നിങ്ങൾക്ക് ₹{a} ലഭിച്ചു, {c}. സേവ് ചെയ്യട്ടെ?",noamt:"തുക വ്യക്തമായി കേട്ടില്ല. വീണ്ടും പറയൂ.",multi:"ഒന്നിലധികം തുകകൾ കേട്ടു. ഒരു തവണ ഒന്ന് പറയൂ.",type:"ഇത് ചെലവോ വരുമാനമോ? തിരഞ്ഞെടുക്കൂ.",saved:"സേവ് ചെയ്തു.",low:"ശരിയായി കേട്ടില്ല. വീണ്ടും പറയൂ."},
+kn:{e:"ನೀವು {c}ಗೆ ₹{a} ಖರ್ಚು ಮಾಡಿದ್ದೀರಿ. ಸೇವ್ ಮಾಡಲೇ?",i:"ನಿಮಗೆ ₹{a} ಬಂದಿದೆ, {c}. ಸೇವ್ ಮಾಡಲೇ?",noamt:"ಮೊತ್ತ ಸ್ಪಷ್ಟವಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ. ಮತ್ತೆ ಹೇಳಿ.",multi:"ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು ಮೊತ್ತ ಕೇಳಿಸಿತು. ಒಂದೊಂದಾಗಿ ಹೇಳಿ.",type:"ಇದು ಖರ್ಚೋ ಆದಾಯವೋ? ಆಯ್ಕೆ ಮಾಡಿ.",saved:"ಸೇವ್ ಆಯಿತು.",low:"ಸರಿಯಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ. ಮತ್ತೆ ಹೇಳಿ."}};
+const LC={en:"en-IN",ta:"ta-IN",hi:"hi-IN",te:"te-IN",ml:"ml-IN",kn:"kn-IN"},ROT=["en","ta","hi","te","ml","kn"];
+const tr=(k,l,o={})=>((MS[l]||MS.en)[k]||MS.en[k]).replace(/\{(\w)\}/g,(m,x)=>o[x]);
+const YES=/\b(yes|yeah|yep|confirm|save|ok|okay|haan|han|sahi|aam|aama|sari|avunu|houdu)\b|ஆம்|ஆமா|சரி|हाँ|हां|సరే|అవును|അതെ|ശരി|ಹೌದು|ಸರಿ/,NO=/\b(no|cancel|stop|nahi|nahin|illa|vendam|beda)\b|இல்லை|வேண்டாம்|नहीं|వద్దు|వేண்ட|വേണ്ട|ಬೇಡ/,EDR=/\bedit\b|மாற்று|बदल/;
+/* ---------- state ---------- */
+let S={tx:[],budget:5000,lang:"auto",tts:true,last:null,fail:0},P=null,flt="all",pend2=null;
+try{const j=JSON.parse(localStorage.getItem("vst1")||"null");if(j)S=Object.assign(S,j)}catch(e){}
+const save=()=>{try{localStorage.setItem("vst1",JSON.stringify(S))}catch(e){}};
+const uid=()=>window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+const inr=n=>"₹"+Number(n).toLocaleString("en-IN",{maximumFractionDigits:2});
+const curLang=()=>P&&P.lang||(S.lang==="auto"?S.last||"en":S.lang);
+function say(txt,lang){if(!S.tts||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang=LC[lang||curLang()]||"en-IN";speechSynthesis.speak(u)}catch(e){}}
+function status(m,err,retry){$("#status").textContent=m;$("#status").className=err?"err":"";$("#retry").classList.toggle("hide",!retry)}
+function toast(m){const d=document.createElement("div");d.className="toast";d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+/* ---------- speech ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,tmo=null;
+function recLang(){return S.lang!=="auto"?LC[S.lang]:LC[S.last||ROT[S.fail%ROT.length]]}
+async function listen(){
+ if(rec){rec.stop();return}
+ if(!SR){status("Voice input isn’t supported in this browser. Please use an up-to-date Chrome browser, or type below.",1,1);return}
+ if(!window.isSecureContext){status("Voice input needs a secure website (HTTPS). Open this app using its HTTPS link. A 127.0.0.1 address only works on the device running the server.",1,1);return}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status("This browser cannot request microphone access here. Open the app in Chrome using HTTPS.",1,1);return}
+ try{speechSynthesis.cancel()}catch(e){}
+ let stream;
+ try{
+  status("Requesting microphone access…");
+  stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  stream.getTracks().forEach(track=>track.stop());
+ }catch(e){
+  const m=e.name==="NotAllowedError"||e.name==="PermissionDeniedError"?"Chrome or this website is not allowed to use the microphone. Check both Android app permission and Chrome site permission.":e.name==="NotFoundError"?"No microphone was found on this device.":"Could not access the microphone ("+(e.name||"error")+"). Check Chrome permissions and retry.";
+  status(m,1,1);return;
+ }
+ rec=new SR();rec.lang=recLang();rec.interimResults=true;rec.maxAlternatives=3;let got=false,errd=false;
+ rec.onstart=()=>{$("#mic").classList.add("on");$("#wave").classList.add("on");status("Listening… ("+rec.lang+")");$("#heard").textContent="";$("#retry").classList.add("hide");tmo=setTimeout(()=>{if(rec)rec.abort()},9000)};
+ rec.onresult=e=>{const r=e.results[e.results.length-1];$("#heard").textContent="“"+r[0].transcript+"”";if(r.isFinal){got=true;clearTimeout(tmo);const alts=[...r].map(a=>a.transcript);handle(alts,r[0].confidence)}};
+ rec.onerror=e=>{errd=true;clearTimeout(tmo);const m={network:"Network problem – speech recognition needs internet. Please retry.","not-allowed":"Speech recognition was denied. Check Chrome's microphone permission for this website.","service-not-allowed":"Speech recognition service is unavailable or blocked. Try opening the HTTPS site in Chrome.","audio-capture":"No microphone found. Please check your device.","no-speech":"I didn’t hear anything.",aborted:"I didn’t hear anything."}[e.error]||"Voice error ("+e.error+"). Please retry.";status(m,1,1)};
+ rec.onend=()=>{clearTimeout(tmo);rec=null;$("#mic").classList.remove("on");$("#wave").classList.remove("on");if(!got&&!errd)status(P?"Tap Confirm, Edit or Cancel – or tap the mic and say “yes”.":"I didn’t hear anything. Tap the mic and try again.",!P,1)};
+ try{rec.start()}catch(e){rec=null;status("Couldn’t start speech recognition. Make sure this page is open in Chrome over HTTPS, then retry.",1,1)}
+}
+function handle(alts,conf){const t=alts[0];$("#heard").textContent="“"+t+"”";
+if(P&&!/\d/.test(t)){if(YES.test(t.toLowerCase()))return doSave();if(NO.test(t.toLowerCase()))return cancel();if(EDR.test(t.toLowerCase()))return sheet(P,"pend")}
+const l0=detect(t.toLowerCase());
+if(conf>0&&conf<.4){S.fail++;const m=tr("low",l0);status(m,1,1);say(m,l0);return}
+let best=null;for(const a of alts){const r=parse(a);if(!r.err){best=r;break}best=best||r}
+if(best.err){S.fail++;P=null;render();const m=tr(best.err,best.lang);status(m,1,1);say(m,best.lang);return}
+S.fail=0;S.last=best.lang!=="en"?best.lang:(S.lang==="auto"?null:S.last);save();P=best;render();readback()}
+function readback(){if(!P)return;const m=P.type?tr(P.type==="income"?"i":"e",P.lang,{a:P.amt,c:P.cat}):tr("type",P.lang);status(P.type?"Please confirm below.":"Please choose expense or income.");say(m,P.lang)}
+function dupOf(p){return S.tx.find(x=>x.type===p.type&&x.amt===p.amt&&(x.cat===p.cat&&Math.abs(x.ts-p.ts)<9e5||x.date===p.date&&x.desc&&x.desc===p.desc))}
+function doSave(){if(!P||!P.type||!(P.amt>0))return;const tx={id:uid(),amt:P.amt,cur:P.cur||"₹",type:P.type,cat:P.cat,desc:P.desc||"",date:P.date,ts:P.ts,pay:P.pay||""};S.tx.push(tx);const l=P.lang;P=null;save();render();status("Saved ✔");$("#heard").textContent="";toast("Transaction saved");say(tr("saved",l),l);if(tx.type==="expense")budgetAlert()}
+function cancel(){P=null;render();status("Cancelled. Nothing was saved.");say("OK",curLang())}
+function budgetAlert(){const m=mSpend(),p=m/S.budget;if(S.budget>0&&p>=.8){const msg=p>=1?"Budget exceeded! You’ve spent "+inr(m)+" of "+inr(S.budget)+".":"Heads up: you’ve used "+Math.round(p*100)+"% of your monthly budget.";$("#alert").innerHTML='<div class="warn" role="alert">⚠️ '+esc(msg)+"</div>";say(msg,"en")}}
+/* ---------- calculations ---------- */
+const sod=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+const sum=(f,ty="expense")=>S.tx.filter(x=>x.type===ty&&f(x)).reduce((a,x)=>a+x.amt,0);
+const mSpend=()=>{const n=new Date();return sum(x=>{const d=new Date(x.ts);return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear()})};
+/* ---------- render ---------- */
+function render(){const n=new Date(),td=sod(n),wk=td-6*864e5,mo=x=>{const d=new Date(x.ts);return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear()};
+const T=ty=>[sum(x=>sod(new Date(x.ts))===td,ty),sum(x=>x.ts>=wk,ty),sum(mo,ty)];const E=T("expense"),I=T("income");
+$("#sums").innerHTML=["Today","7 days","Month"].map((l,i)=>`<div class="stat"><small>${l}</small><b style="color:var(--ex)">${inr(E[i])}</b><small style="color:var(--in)">+${inr(I[i])}</small></div>`).join("");
+const mx=Math.max(E[2],I[2],1);$("#ivs").innerHTML=[["Income",I[2],"var(--in)"],["Expense",E[2],"var(--ex)"]].map(r=>`<div class="cr"><span>${r[0]}</span><div class="bar"><i style="width:${r[1]/mx*100}%;background:${r[2]}"></i></div><span>${inr(r[1])}</span></div>`).join("")+`<p style="margin:6px 0 0;color:var(--mu)">Net: <b style="color:${I[2]-E[2]>=0?"var(--in)":"var(--ex)"}">${inr(I[2]-E[2])}</b></p>`;
+const pc=S.budget>0?E[2]/S.budget:0;$("#bud").innerHTML=`<div class="bar"><i style="width:${Math.min(pc,1)*100}%;background:${pc>=1?"var(--ex)":pc>=.8?"var(--wn)":"var(--in)"}"></i></div><p style="margin:6px 0">${inr(E[2])} of ${inr(S.budget)} used (${Math.round(pc*100)}%)</p><div class="row"><input id="bi" type="number" min="0" inputmode="numeric" value="${S.budget}" aria-label="Monthly budget"><button class="btn" id="bs" style="flex:0 0 auto">Set budget</button></div>`;
+$("#bs").onclick=()=>{const v=parseFloat($("#bi").value);if(v>=0){S.budget=v;save();render();budgetAlert()}};
+const cm={};S.tx.filter(x=>x.type==="expense"&&mo(x)).forEach(x=>cm[x.cat]=(cm[x.cat]||0)+x.amt);const ce=Object.entries(cm).sort((a,b)=>b[1]-a[1]);
+$("#cats").innerHTML=ce.length?ce.map(([c,v])=>`<div class="cr"><span>${ICON[c]||""} ${c}</span><div class="bar"><i style="width:${v/ce[0][1]*100}%;background:${COL[CATS.indexOf(c)]||COL[6]}"></i></div><span>${inr(v)}</span></div>`).join(""):'<p style="color:var(--mu)">No spending yet this month.</p>';
+const ds=[];for(let i=6;i>=0;i--){const d=td-i*864e5;ds.push([new Date(d).toLocaleDateString("en",{weekday:"short"}),sum(x=>sod(new Date(x.ts))===d)])}const dm=Math.max(...ds.map(x=>x[1]),1);
+$("#days").innerHTML=ds.map(d=>`<div><i style="height:${d[1]/dm*80}px" title="${inr(d[1])}"></i>${d[0]}</div>`).join("");
+$("#pend").innerHTML=P?pendHTML():"";if(P){$("#cf").onclick=doSave;$("#ed").onclick=()=>sheet(P,"pend");$("#cn").onclick=cancel;document.querySelectorAll("[data-ty]").forEach(b=>b.onclick=()=>{P.type=b.dataset.ty;render();readback()})}
+list()}
+function pendHTML(){const d=dupOf(P.type?P:{});return`<div class="card pend"><span class="pill ${P.type||"unk"}">${P.type||"Type needed"}</span><div class="big" style="margin:8px 0">${P.cur}${P.amt.toLocaleString("en-IN")}</div><div>${ICON[P.cat]||""} <b>${esc(P.cat)}</b>${P.desc?" · "+esc(P.desc):""}</div><div style="color:var(--mu);font-size:.9rem">${P.date}${P.pay?" · "+esc(P.pay):""}</div>
+${P.type?"":`<div class="warn">I couldn’t tell if this is an expense or income.<div class="row" style="margin-top:6px"><button class="btn d" data-ty="expense">Expense</button><button class="btn" style="background:var(--in);color:#fff" data-ty="income">Income</button></div></div>`}
+${(P.flags||[]).map(f=>`<div class="warn">${esc(f)}</div>`).join("")}${d?'<div class="warn">⚠️ Possible duplicate: a similar transaction was already saved. Save only if it’s a new one.</div>':""}
+<div class="row"><button class="btn p" id="cf" ${P.type?"":"disabled"}>✔ ${d?"Save anyway":"Confirm"}</button><button class="btn" id="ed">✏️ Edit</button><button class="btn d" id="cn">✖ Cancel</button></div></div>`}
+function list(){const q=$("#q").value.toLowerCase(),fc=$("#fc").value;
+const r=S.tx.filter(x=>(flt==="all"||x.type===flt)&&(fc==="all"||x.cat===fc)&&(!q||(x.desc+" "+x.cat+" "+x.pay+" "+x.amt+" "+x.date).toLowerCase().includes(q))).sort((a,b)=>b.ts-a.ts);
+$("#list").innerHTML=r.length?r.map(x=>`<div class="tx"><span class="ic">${ICON[x.cat]||"📦"}</span><div class="m"><b>${esc(x.desc||x.cat)}</b><small>${x.cat} · ${x.date}${x.pay?" · "+esc(x.pay):""}</small></div><div><div class="a ${x.type}">${x.type==="income"?"+":"−"}${x.cur}${x.amt.toLocaleString("en-IN")}</div><div class="row" style="margin-top:4px;gap:4px"><button class="sm" data-e="${x.id}" aria-label="Edit">✏️</button><button class="sm" data-d="${x.id}" aria-label="Delete">🗑️</button></div></div></div>`).join(""):'<p style="color:var(--mu);margin:0">No transactions found.</p>';
+document.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>sheet(S.tx.find(x=>x.id===b.dataset.e),"tx"));
+document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{if(b.dataset.s){S.tx=S.tx.filter(x=>x.id!==b.dataset.d);save();render();toast("Deleted")}else{b.dataset.s=1;b.textContent="Sure?";setTimeout(()=>{b.dataset.s="";b.textContent="🗑️"},3000)}})}
+function sheet(o,mode){const opt=(a,v)=>a.map(x=>`<option ${x===v?"selected":""}>${x}</option>`).join("");
+$("#sbody").innerHTML=`<h2>${mode==="pend"?"Edit before saving":"Edit transaction"}</h2><label>Amount</label><input id="sa" type="number" min="0" step="any" inputmode="decimal" value="${o.amt}"><label>Type</label><select id="st">${["expense","income"].map(v=>`<option ${v===o.type?"selected":""}>${v}</option>`).join("")}${o.type?"":"<option selected value=\"\">Choose…</option>"}</select><label>Category</label><select id="sc">${opt(CATS,o.cat)}</select><label>Description</label><input id="sd" value="${esc(o.desc||"")}"><label>Date</label><input id="sdt" type="date" value="${o.date}"><label>Payment method</label><input id="sp" value="${esc(o.pay||"")}" placeholder="Cash, UPI, Card…"><p id="se" class="warn hide"></p><div class="row" style="margin-top:12px"><button class="btn p" id="ss">Save</button><button class="btn" id="sx">Close</button></div>`;
+$("#sheet").classList.add("on");$("#sx").onclick=()=>$("#sheet").classList.remove("on");
+$("#ss").onclick=()=>{const a=parseFloat($("#sa").value),ty=$("#st").value,dt=$("#sdt").value;if(!(a>0)||!ty||!dt){$("#se").textContent="Please enter a valid amount, type and date.";$("#se").classList.remove("hide");return}
+const d=new Date(dt+"T"+new Date(o.ts).toTimeString().slice(0,8));Object.assign(o,{amt:a,type:ty,cat:$("#sc").value,desc:$("#sd").value.trim(),date:dt,ts:d.getTime(),pay:$("#sp").value.trim()});if(mode==="pend")o.flags=[];else save();$("#sheet").classList.remove("on");render()}}
+/* ---------- wiring ---------- */
+$("#mic").onclick=listen;$("#retryBtn").onclick=listen;
+$("#typeGo").onclick=()=>{const v=$("#typed").value.trim();if(v){$("#typed").value="";handle([v],0)}};$("#typed").onkeydown=e=>{if(e.key==="Enter")$("#typeGo").click()};
+$("#lang").value=S.lang;$("#lang").onchange=e=>{S.lang=e.target.value;S.last=null;S.fail=0;save();status("Language: "+e.target.selectedOptions[0].text)};
+$("#tts").textContent=S.tts?"🔊":"🔇";$("#tts").onclick=()=>{S.tts=!S.tts;try{speechSynthesis.cancel()}catch(e){}$("#tts").textContent=S.tts?"🔊":"🔇";save()};
+$("#n1").onclick=()=>tab(1);$("#n2").onclick=()=>tab(2);
+function tab(n){$("#home").classList.toggle("hide",n!==1);$("#hist").classList.toggle("hide",n!==2);$("#n1").classList.toggle("on",n===1);$("#n2").classList.toggle("on",n===2);scrollTo(0,0)}
+$("#ft").innerHTML=["all","expense","income"].map(f=>`<button data-f="${f}" class="${f==="all"?"on":""}">${f[0].toUpperCase()+f.slice(1)}</button>`).join("");
+document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{flt=b.dataset.f;document.querySelectorAll("[data-f]").forEach(x=>x.classList.toggle("on",x===b));list()});
+$("#fc").innerHTML='<option value="all">All categories</option>'+CATS.map(c=>`<option>${c}</option>`).join("");$("#fc").onchange=list;$("#q").oninput=list;
+render();
+</script></body></html>
